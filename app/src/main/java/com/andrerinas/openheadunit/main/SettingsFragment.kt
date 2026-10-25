@@ -116,6 +116,7 @@ import androidx.lifecycle.lifecycleScope
 import com.andrerinas.openheadunit.utils.WifiStackRecovery
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.andrerinas.openheadunit.utils.ProjectionAirplaneMode
 import com.andrerinas.openheadunit.connection.wifi.modes.helper.HelperStrategy
 import com.andrerinas.openheadunit.connection.wifi.modes.nativeaa.NativeStrategy
 import com.andrerinas.openheadunit.connection.wifi.WifiLauncherMode
@@ -246,6 +247,7 @@ class SettingsFragment : Fragment() {
     private var pendingScreenOrientation by pending::screenOrientation
     private var pendingAppLanguage by pending::appLanguage
     private var pendingAutoRestartWifi by pending::autoRestartWifi
+    private var pendingAirplaneWhileProjecting by pending::airplaneWhileProjecting
     private var pendingNarrowBandProfileCap by pending::narrowBandProfileCap
     private var pendingDebugVideoLowLatency by pending::debugVideoLowLatency
     private var pendingAllowExternalConfiguration by pending::allowExternalConfiguration
@@ -807,6 +809,7 @@ class SettingsFragment : Fragment() {
         pendingHeadunitServerNetwork?.let { settings.headunitServerNetwork = it }
         pendingHeadunitServerAutoWifiScan?.let { if (it != settings.headunitServerAutoWifiScan) settings.headunitServerAutoWifiScan = it }
         pendingAutoRestartWifi?.let { if (it != settings.autoRestartWifiWhenP2pStuck) settings.autoRestartWifiWhenP2pStuck = it }
+        pendingAirplaneWhileProjecting?.let { if (it != settings.airplaneModeWhileProjecting) settings.airplaneModeWhileProjecting = it }
         pendingUseLibusb?.let { if (it != settings.useLibusb) settings.useLibusb = it }
         pendingListenForUsbDevices?.let {
             if (it != settings.listenForUsbDevices) settings.listenForUsbDevices = it
@@ -5511,6 +5514,34 @@ class SettingsFragment : Fragment() {
                 if (isChecked) probeWifiRestartRoute()
             }
         ))
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "airplaneModeWhileProjecting",
+            nameResId = R.string.airplane_while_projecting_title,
+            descriptionResId = R.string.airplane_while_projecting_description,
+            isChecked = pendingAirplaneWhileProjecting ?: settings.airplaneModeWhileProjecting,
+            onCheckedChanged = { isChecked ->
+                pendingAirplaneWhileProjecting = isChecked
+                checkChanges()
+                updateSettingsList()
+                if (isChecked) probeAirplaneRoute()
+            }
+        ))
+    }
+
+    /** Same as [probeWifiRestartRoute], and also says when airplane mode would cut WiFi or Bluetooth. */
+    private fun probeAirplaneRoute() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = context ?: return@launch
+            val rootGranted = WifiStackRecovery.requestRoot()
+            if (rootGranted) settings.wifiRestartRootGranted = true
+            val message = when {
+                !ProjectionAirplaneMode.radiosAreSafe(ctx) -> R.string.airplane_while_projecting_unsafe
+                rootGranted || WifiStackRecovery.availableRoute() == OemAppManager.ExecutionBackend.ADB ->
+                    R.string.airplane_while_projecting_ready
+                else -> R.string.auto_restart_wifi_unavailable_short
+            }
+            ToastUtils.showToast(ctx, message, Toast.LENGTH_LONG, force = true)
+        }
     }
 
     /**

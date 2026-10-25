@@ -64,6 +64,7 @@ object SettingsBackupManager {
         "car-signal-invert" to ValueType.BOOLEAN,
         "dpi-floor-override" to ValueType.BOOLEAN,
         "auto-restart-wifi-p2p-stuck" to ValueType.BOOLEAN,
+        "airplane-mode-while-projecting" to ValueType.BOOLEAN,
         "left-two-finger-gesture" to ValueType.INT,
         "right-two-finger-gesture" to ValueType.INT,
         "long-press-two-finger-gesture" to ValueType.INT,
