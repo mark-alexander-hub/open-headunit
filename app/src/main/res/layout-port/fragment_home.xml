@@ -105,6 +105,21 @@
                 android:text="@string/settings" />
         </LinearLayout>
 
+        <!-- K9 build: hidden unless its feature is on. -->
+        <LinearLayout
+            android:id="@+id/trips_button"
+            style="@style/HomeTile"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:visibility="gone">
+            <ImageView
+                style="@style/HomeTileIcon"
+                app:srcCompat="@drawable/ic_directions_car" />
+            <com.andrerinas.openheadunit.view.WordFitTextView
+                style="@style/HomeTileLabel.Wrap"
+                android:text="@string/trips" />
+        </LinearLayout>
+
         <LinearLayout
             android:id="@+id/exit_button"
             style="@style/HomeTile"

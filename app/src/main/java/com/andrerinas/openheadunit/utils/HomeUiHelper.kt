@@ -90,9 +90,12 @@ object HomeUiHelper {
         R.id.favorite_slot_1, R.id.favorite_slot_2, R.id.favorite_slot_3, R.id.favorite_slot_4
     )
 
+    /** K9 build: tiles of its own features, painted and sized like Settings. */
+    private val k9Tiles = listOf(R.id.trips_button)
+
     private val scaledTiles = listOf(
         R.id.usb_button, R.id.wifi_button, R.id.self_mode_button, R.id.settings_button, R.id.exit_button,
-        R.id.sidebar_apps_button,
+        R.id.sidebar_apps_button, R.id.trips_button,
         // The scroll view keeps the tiles' width, so it scales with them.
         R.id.home_bar_scroll
     )
@@ -103,7 +106,7 @@ object HomeUiHelper {
      */
     private val fittedTiles = listOf(
         R.id.usb_button, R.id.wifi_button, R.id.self_mode_button, R.id.settings_button, R.id.exit_button,
-        R.id.sidebar_apps_button,
+        R.id.sidebar_apps_button, R.id.trips_button,
         R.id.home_bar_scroll
     )
 
@@ -247,6 +250,10 @@ object HomeUiHelper {
             paintTile(it, tileBackground(context, palette), palette.textMuted, palette.textMuted)
         }
         rootView.findViewById<ViewGroup>(R.id.sidebar_apps_button)?.let {
+            paintTile(it, tileBackground(context, palette), palette.text, palette.text)
+        }
+        // K9 build: its own tiles, neutral like Settings.
+        k9Tiles.mapNotNull { rootView.findViewById<ViewGroup>(it) }.forEach {
             paintTile(it, tileBackground(context, palette), palette.text, palette.text)
         }
         rootView.findViewById<ViewGroup>(R.id.apps_button)?.let {
@@ -488,7 +495,7 @@ object HomeUiHelper {
                 (0 until group.childCount).map { group.getChildAt(it) }.filterIsInstance<WordFitTextView>().firstOrNull()
             } ?: return@maxOfOrNull tilePx
             val name = label.getTag(R.id.home_tile_name) as? CharSequence ?: label.text
-            val connection = tile.id != R.id.settings_button && tile.id != R.id.exit_button && tile.id != R.id.sidebar_apps_button
+            val connection = tile.id != R.id.settings_button && tile.id != R.id.exit_button && tile.id != R.id.sidebar_apps_button && tile.id !in k9Tiles
             val texts = if (connection) listOf(name) + states else listOf(name)
             label.tileWidthForWholeWords(texts, tilePx, maxPx)
         } ?: tilePx

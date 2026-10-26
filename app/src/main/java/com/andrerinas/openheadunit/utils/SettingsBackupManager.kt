@@ -65,6 +65,8 @@ object SettingsBackupManager {
         "dpi-floor-override" to ValueType.BOOLEAN,
         "auto-restart-wifi-p2p-stuck" to ValueType.BOOLEAN,
         "airplane-mode-while-projecting" to ValueType.BOOLEAN,
+        "trip-log" to ValueType.BOOLEAN,
+        "sleep-after-trip" to ValueType.BOOLEAN,
         "left-two-finger-gesture" to ValueType.INT,
         "right-two-finger-gesture" to ValueType.INT,
         "long-press-two-finger-gesture" to ValueType.INT,

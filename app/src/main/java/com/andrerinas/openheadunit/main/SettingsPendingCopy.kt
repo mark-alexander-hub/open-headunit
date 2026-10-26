@@ -61,6 +61,8 @@ class SettingsPendingCopy {
     var appLanguage: String? = null
     var autoRestartWifi: Boolean? = null
     var airplaneWhileProjecting: Boolean? = null
+    var sleepAfterTrip: Boolean? = null
+    var tripLog: Boolean? = null
     var narrowBandProfileCap: Boolean? = null
     var debugVideoLowLatency: Boolean? = null
     var allowExternalConfiguration: Boolean? = null
@@ -176,6 +178,8 @@ class SettingsPendingCopy {
         appLanguage = settings.appLanguage
         autoRestartWifi = settings.autoRestartWifiWhenP2pStuck
         airplaneWhileProjecting = settings.airplaneModeWhileProjecting
+        sleepAfterTrip = settings.sleepAfterTrip
+        tripLog = settings.tripLog
         narrowBandProfileCap = settings.narrowBandProfileCap
         debugVideoLowLatency = settings.debugVideoLowLatency
         allowExternalConfiguration = settings.allowExternalConfiguration
@@ -305,6 +309,8 @@ class SettingsPendingCopy {
         appLanguage != settings.appLanguage ||
         autoRestartWifi != settings.autoRestartWifiWhenP2pStuck ||
         airplaneWhileProjecting != settings.airplaneModeWhileProjecting ||
+        sleepAfterTrip != settings.sleepAfterTrip ||
+        tripLog != settings.tripLog ||
         narrowBandProfileCap != settings.narrowBandProfileCap ||
         debugVideoLowLatency != settings.debugVideoLowLatency ||
         allowExternalConfiguration != settings.allowExternalConfiguration ||
