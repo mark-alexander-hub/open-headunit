@@ -248,6 +248,7 @@ class SettingsFragment : Fragment() {
     private var pendingAppLanguage by pending::appLanguage
     private var pendingAutoRestartWifi by pending::autoRestartWifi
     private var pendingAirplaneWhileProjecting by pending::airplaneWhileProjecting
+    private var pendingEarphoneDropGuard by pending::earphoneDropGuard
     private var pendingEarphoneBoost by pending::earphoneBoost
     private var pendingSleepAfterTrip by pending::sleepAfterTrip
     private var pendingTripLog by pending::tripLog
@@ -816,6 +817,7 @@ class SettingsFragment : Fragment() {
         pendingTripLog?.let { if (it != settings.tripLog) settings.tripLog = it }
         pendingSleepAfterTrip?.let { if (it != settings.sleepAfterTrip) settings.sleepAfterTrip = it }
         pendingEarphoneBoost?.let { if (it != settings.earphoneBoost) settings.earphoneBoost = it }
+        pendingEarphoneDropGuard?.let { if (it != settings.earphoneDropGuard) settings.earphoneDropGuard = it }
         pendingUseLibusb?.let { if (it != settings.useLibusb) settings.useLibusb = it }
         pendingListenForUsbDevices?.let {
             if (it != settings.listenForUsbDevices) settings.listenForUsbDevices = it
@@ -5562,6 +5564,17 @@ class SettingsFragment : Fragment() {
             isChecked = pendingEarphoneBoost ?: settings.earphoneBoost,
             onCheckedChanged = { isChecked ->
                 pendingEarphoneBoost = isChecked
+                checkChanges()
+                updateSettingsList()
+            }
+        ))
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "earphoneDropGuard",
+            nameResId = R.string.earphone_drop_guard_title,
+            descriptionResId = R.string.earphone_drop_guard_description,
+            isChecked = pendingEarphoneDropGuard ?: settings.earphoneDropGuard,
+            onCheckedChanged = { isChecked ->
+                pendingEarphoneDropGuard = isChecked
                 checkChanges()
                 updateSettingsList()
             }

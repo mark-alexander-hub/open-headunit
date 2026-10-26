@@ -65,6 +65,7 @@ object SettingsBackupManager {
         "dpi-floor-override" to ValueType.BOOLEAN,
         "auto-restart-wifi-p2p-stuck" to ValueType.BOOLEAN,
         "airplane-mode-while-projecting" to ValueType.BOOLEAN,
+        "earphone-drop-guard" to ValueType.BOOLEAN,
         "trip-log" to ValueType.BOOLEAN,
         "sleep-after-trip" to ValueType.BOOLEAN,
         "earphone-boost" to ValueType.BOOLEAN,
