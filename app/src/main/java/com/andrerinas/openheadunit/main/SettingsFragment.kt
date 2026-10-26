@@ -248,6 +248,7 @@ class SettingsFragment : Fragment() {
     private var pendingAppLanguage by pending::appLanguage
     private var pendingAutoRestartWifi by pending::autoRestartWifi
     private var pendingAirplaneWhileProjecting by pending::airplaneWhileProjecting
+    private var pendingEarphoneBoost by pending::earphoneBoost
     private var pendingSleepAfterTrip by pending::sleepAfterTrip
     private var pendingTripLog by pending::tripLog
     private var pendingNarrowBandProfileCap by pending::narrowBandProfileCap
@@ -814,6 +815,7 @@ class SettingsFragment : Fragment() {
         pendingAirplaneWhileProjecting?.let { if (it != settings.airplaneModeWhileProjecting) settings.airplaneModeWhileProjecting = it }
         pendingTripLog?.let { if (it != settings.tripLog) settings.tripLog = it }
         pendingSleepAfterTrip?.let { if (it != settings.sleepAfterTrip) settings.sleepAfterTrip = it }
+        pendingEarphoneBoost?.let { if (it != settings.earphoneBoost) settings.earphoneBoost = it }
         pendingUseLibusb?.let { if (it != settings.useLibusb) settings.useLibusb = it }
         pendingListenForUsbDevices?.let {
             if (it != settings.listenForUsbDevices) settings.listenForUsbDevices = it
@@ -5551,6 +5553,17 @@ class SettingsFragment : Fragment() {
                 checkChanges()
                 updateSettingsList()
                 if (isChecked) probeSleepRoute()
+            }
+        ))
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "earphoneBoost",
+            nameResId = R.string.earphone_boost_title,
+            descriptionResId = R.string.earphone_boost_description,
+            isChecked = pendingEarphoneBoost ?: settings.earphoneBoost,
+            onCheckedChanged = { isChecked ->
+                pendingEarphoneBoost = isChecked
+                checkChanges()
+                updateSettingsList()
             }
         ))
     }

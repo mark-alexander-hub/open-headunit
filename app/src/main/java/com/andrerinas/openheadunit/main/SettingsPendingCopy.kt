@@ -61,6 +61,7 @@ class SettingsPendingCopy {
     var appLanguage: String? = null
     var autoRestartWifi: Boolean? = null
     var airplaneWhileProjecting: Boolean? = null
+    var earphoneBoost: Boolean? = null
     var sleepAfterTrip: Boolean? = null
     var tripLog: Boolean? = null
     var narrowBandProfileCap: Boolean? = null
@@ -178,6 +179,7 @@ class SettingsPendingCopy {
         appLanguage = settings.appLanguage
         autoRestartWifi = settings.autoRestartWifiWhenP2pStuck
         airplaneWhileProjecting = settings.airplaneModeWhileProjecting
+        earphoneBoost = settings.earphoneBoost
         sleepAfterTrip = settings.sleepAfterTrip
         tripLog = settings.tripLog
         narrowBandProfileCap = settings.narrowBandProfileCap
@@ -309,6 +311,7 @@ class SettingsPendingCopy {
         appLanguage != settings.appLanguage ||
         autoRestartWifi != settings.autoRestartWifiWhenP2pStuck ||
         airplaneWhileProjecting != settings.airplaneModeWhileProjecting ||
+        earphoneBoost != settings.earphoneBoost ||
         sleepAfterTrip != settings.sleepAfterTrip ||
         tripLog != settings.tripLog ||
         narrowBandProfileCap != settings.narrowBandProfileCap ||

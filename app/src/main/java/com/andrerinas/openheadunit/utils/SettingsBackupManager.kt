@@ -67,6 +67,7 @@ object SettingsBackupManager {
         "airplane-mode-while-projecting" to ValueType.BOOLEAN,
         "trip-log" to ValueType.BOOLEAN,
         "sleep-after-trip" to ValueType.BOOLEAN,
+        "earphone-boost" to ValueType.BOOLEAN,
         "left-two-finger-gesture" to ValueType.INT,
         "right-two-finger-gesture" to ValueType.INT,
         "long-press-two-finger-gesture" to ValueType.INT,
