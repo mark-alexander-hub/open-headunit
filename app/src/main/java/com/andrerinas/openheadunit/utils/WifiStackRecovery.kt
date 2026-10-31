@@ -87,6 +87,7 @@ object WifiStackRecovery {
             return@withContext false to "route not proven at setup"
         }
         AppLog.w("WifiStackRecovery: restarting WiFi via $route ($reason).")
+        com.andrerinas.openheadunit.trip.TripLog.noteStep(com.andrerinas.openheadunit.trip.TripLog.Step.WIFI_RESTART)
         val (code, out) = try {
             OemAppManager.executeCommand(context, P2pStackWedgePolicy.RESTART_COMMAND)
         } catch (e: Exception) {
