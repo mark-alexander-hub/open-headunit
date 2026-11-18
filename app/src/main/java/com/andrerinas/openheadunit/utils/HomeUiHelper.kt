@@ -91,11 +91,11 @@ object HomeUiHelper {
     )
 
     /** K9 build: tiles of its own features, painted and sized like Settings. */
-    private val k9Tiles = listOf(R.id.trips_button)
+    private val k9Tiles = listOf(R.id.trips_button, R.id.parked_button)
 
     private val scaledTiles = listOf(
         R.id.usb_button, R.id.wifi_button, R.id.self_mode_button, R.id.settings_button, R.id.exit_button,
-        R.id.sidebar_apps_button, R.id.trips_button,
+        R.id.sidebar_apps_button, R.id.trips_button, R.id.parked_button,
         // The scroll view keeps the tiles' width, so it scales with them.
         R.id.home_bar_scroll
     )
@@ -106,7 +106,7 @@ object HomeUiHelper {
      */
     private val fittedTiles = listOf(
         R.id.usb_button, R.id.wifi_button, R.id.self_mode_button, R.id.settings_button, R.id.exit_button,
-        R.id.sidebar_apps_button, R.id.trips_button,
+        R.id.sidebar_apps_button, R.id.trips_button, R.id.parked_button,
         R.id.home_bar_scroll
     )
 

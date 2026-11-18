@@ -92,6 +92,19 @@
 
                 <!-- K9 build: hidden unless its feature is on. -->
                 <LinearLayout
+                    android:id="@+id/parked_button"
+                    style="@style/HomeTile"
+                    android:visibility="gone">
+                    <ImageView
+                        style="@style/HomeTileIcon"
+                        app:srcCompat="@drawable/ic_sym_videocam" />
+                    <com.andrerinas.openheadunit.view.WordFitTextView
+                        style="@style/HomeTileLabel.Wrap"
+                        android:text="@string/parked_button" />
+                </LinearLayout>
+
+                <!-- K9 build: hidden unless its feature is on. -->
+                <LinearLayout
                     android:id="@+id/trips_button"
                     style="@style/HomeTile"
                     android:visibility="gone">

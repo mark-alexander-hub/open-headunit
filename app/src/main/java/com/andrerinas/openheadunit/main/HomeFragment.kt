@@ -1,6 +1,7 @@
 package com.andrerinas.openheadunit.main
 
 import com.andrerinas.openheadunit.utils.bluetooth.BluetoothPeerDiscovery
+import com.andrerinas.openheadunit.trip.ParkedDialog
 import com.andrerinas.openheadunit.trip.TripsDialog
 import android.content.Context
 import android.content.Intent
@@ -129,6 +130,8 @@ class HomeFragment : Fragment() {
     private var sidebarAppsButton: View? = null
     /** K9 build: the trip report, shown while the trip log is on. */
     private var tripsTile: View? = null
+    /** K9 build: the Parked screen, the unit's own video apps one tap away. */
+    private var parkedTile: View? = null
     private var primaryAction: View? = null
     private var primaryCancel: View? = null
     private lateinit var favoriteSlots: List<View>
@@ -236,6 +239,7 @@ class HomeFragment : Fragment() {
         appsButton = container.findViewById(R.id.apps_button)
         sidebarAppsButton = container.findViewById(R.id.sidebar_apps_button)
         tripsTile = container.findViewById(R.id.trips_button)
+        parkedTile = container.findViewById(R.id.parked_button)
         primaryAction = container.findViewById(R.id.home_primary_action)
         primaryCancel = container.findViewById(R.id.home_primary_cancel)
         favoriteSlots = HomeUiHelper.favoriteSlotIds.mapNotNull { container.findViewById(it) }
@@ -799,6 +803,7 @@ class HomeFragment : Fragment() {
         exitButton.visibility = if (shouldShowExit) View.VISIBLE else View.GONE
         sidebarAppsButton?.visibility = if (!shouldShowExit && isLauncherActive) View.VISIBLE else View.GONE
         tripsTile?.visibility = if (appSettings.tripLog) View.VISIBLE else View.GONE
+        parkedTile?.visibility = View.VISIBLE
         HomeUiHelper.applyFavoritesVisibility(root, isLauncherActive, appSettings.showHomeFavoriteApps)
         if (isLauncherActive) {
             AppDrawerFragment.preload(ctx)
@@ -1877,6 +1882,7 @@ class HomeFragment : Fragment() {
         appsButton.setOnClickListener { openAppDrawer() }
         sidebarAppsButton?.setOnClickListener { openAppDrawer() }
         tripsTile?.setOnClickListener { activity?.let { TripsDialog.show(it) } }
+        parkedTile?.setOnClickListener { activity?.let { ParkedDialog.show(it, commManager.isConnected) } }
         exitButton.setOnClickListener { exitApp() }
         selfModeTile.setOnClickListener { onSelfModeClicked() }
         usbTile.setOnClickListener { onUsbClicked() }
