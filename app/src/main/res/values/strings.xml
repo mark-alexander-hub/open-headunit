@@ -1698,6 +1698,8 @@
     <string name="trips_low_battery">Head unit battery %1$d %% - plug it in before a long drive</string>
     <string name="trips">Trips</string>
     <string name="parked_button">Parked</string>
+    <string name="parked_watch_title">Parked</string>
+    <string name="parked_watch_text">Android Auto is resting. It comes back when you next pick up the unit.</string>
     <string name="parked_title">Parked - something to watch</string>
     <string name="parked_back">Back</string>
     <string name="parked_none">No video apps on this unit. Install YouTube, VLC or Jellyfin and they show up here.</string>

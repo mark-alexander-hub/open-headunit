@@ -19,6 +19,20 @@ object ParkedPolicy {
      */
     fun holdsAutoStart(ageMs: Long, screenOn: Boolean?): Boolean =
         ageMs in 0 until MAX_HOLD_MS && screenOn == true
+
+    /** A break in a film is shorter than this; a unit left dark for longer has been put down. */
+    const val MIN_DARK_MS = 15 * 60 * 1000L
+
+    /**
+     * Whether someone picking the unit up finds the hold over, so the head unit can go back to
+     * waiting for the phone. A young hold on a unit that was never dark for long is someone coming
+     * back to the film.
+     *
+     * @param ageMs as in [holdsAutoStart]; negative is a reboot, which ends it too.
+     * @param longestDarkMs the longest the screen stayed dark since the Parked app was opened.
+     */
+    fun endsAtWake(ageMs: Long, longestDarkMs: Long): Boolean =
+        ageMs !in 0 until MAX_HOLD_MS || longestDarkMs >= MIN_DARK_MS
 }
 
 /**
@@ -28,6 +42,7 @@ object ParkedPolicy {
  * the screen - which, a second after a Parked tile is tapped, is the video. So the tile stops the
  * head unit and raises this hold; the phone's Bluetooth connecting is then left alone while the
  * screen is lit. Coming back to the head unit's own screen ends it, and so does a dark screen.
+ * [ParkedWatchService] ends it for a unit that was put down and picked up again.
  */
 object ParkedMode {
 
@@ -38,6 +53,7 @@ object ParkedMode {
         // commit: the head unit is stopped straight after this and its process may go with it.
         prefs(context).edit().putLong(KEY_SINCE, SystemClock.elapsedRealtime()).commit()
         AppLog.i("ParkedMode: on - Android Auto stays asleep until the head unit is opened again")
+        ParkedWatchService.start(context)
     }
 
     fun leave(context: Context, why: String) {
@@ -45,7 +61,10 @@ object ParkedMode {
         if (!p.contains(KEY_SINCE)) return
         p.edit().remove(KEY_SINCE).commit()
         AppLog.i("ParkedMode: off, $why")
+        ParkedWatchService.stop(context)
     }
+
+    fun isOn(context: Context): Boolean = prefs(context).contains(KEY_SINCE)
 
     /** Asked when the phone's Bluetooth connects. Ends a hold that no longer applies. */
     fun holdsAutoStart(context: Context): Boolean {
@@ -56,6 +75,19 @@ object ParkedMode {
         )
         if (!hold) leave(context, "the screen is dark or the hold ran out")
         return hold
+    }
+
+    /**
+     * Asked when someone is at the unit again. Ends a hold nobody is watching under and says so,
+     * so the head unit can be started again; a hold someone is coming back to is left alone.
+     */
+    fun endedByWake(context: Context, longestDarkMs: Long): Boolean {
+        val since = prefs(context).getLong(KEY_SINCE, -1L)
+        if (since < 0) return false
+        val age = SystemClock.elapsedRealtime() - since
+        if (!ParkedPolicy.endsAtWake(age, longestDarkMs)) return false
+        leave(context, "picked up ${age / 60_000} min after it began, dark for up to ${longestDarkMs / 60_000} min")
+        return true
     }
 
     private fun prefs(context: Context) =

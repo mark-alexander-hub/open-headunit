@@ -28,6 +28,24 @@ class ParkedPolicyTest {
     }
 
     @Test
+    fun `picking the unit up the next morning finds the hold over`() {
+        assertTrue(ParkedPolicy.endsAtWake(ParkedPolicy.MAX_HOLD_MS, longestDarkMs = 0))
+        assertTrue(ParkedPolicy.endsAtWake(11 * 60 * 60 * 1000L, longestDarkMs = 0))
+        assertTrue(ParkedPolicy.endsAtWake(-5_000, longestDarkMs = 0))
+    }
+
+    @Test
+    fun `a unit left dark for a while has been put down`() {
+        assertTrue(ParkedPolicy.endsAtWake(30 * 60 * 1000L, longestDarkMs = ParkedPolicy.MIN_DARK_MS))
+    }
+
+    @Test
+    fun `coming back to the film after a break keeps the hold`() {
+        assertFalse(ParkedPolicy.endsAtWake(30 * 60 * 1000L, longestDarkMs = 0))
+        assertFalse(ParkedPolicy.endsAtWake(30 * 60 * 1000L, longestDarkMs = ParkedPolicy.MIN_DARK_MS - 1))
+    }
+
+    @Test
     fun `earphones left in while the car radio plays carry no sound`() {
         assertTrue(EarphoneBoost.earphonesCarrySound(earphonesIn = true, bluetoothMedia = false))
         assertFalse(EarphoneBoost.earphonesCarrySound(earphonesIn = true, bluetoothMedia = true))

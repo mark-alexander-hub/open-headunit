@@ -2341,7 +2341,7 @@ class AapService : Service() {
         SessionWakeLock.onSessionEnded()
         // Neither side ended it: a link that dropped mid-drive, which usually comes straight back.
         ProjectionAirplaneMode.onSessionEnded(this, holdForResume = !state.isClean && !state.isUserExit)
-        TripLog.onSessionEnded(this, userExit = state.isUserExit)
+        TripLog.onSessionEnded(this, userExit = state.isUserExit, planned = state.isSettingsRestart)
         EarphoneDropGuard.stop()
 
         carKeysManager.onSessionEnded()
