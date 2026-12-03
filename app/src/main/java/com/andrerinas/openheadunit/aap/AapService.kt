@@ -1201,8 +1201,11 @@ class AapService : Service() {
                     selfLauncherManager.onConnectionEstablished()
                 }
                 when (state) {
-                    is CommManager.ConnectionState.Connecting ->
+                    is CommManager.ConnectionState.Connecting -> {
+                        // Nothing is announced until this attempt's own service discovery.
+                        com.andrerinas.openheadunit.utils.CarLink.onSessionEnded()
                         emitSessionState(SessionStateIntent.STATE_CONNECTING)
+                    }
                     is CommManager.ConnectionState.Connected -> {
                         // Connection resources are already active before projection has a surface.
                         // Record this boundary so an early handshake cancellation cleans them up.
@@ -1241,6 +1244,7 @@ class AapService : Service() {
                         // count failures where they happen (CommManager.onUsbHandshakeEnded).
                     }
                     is CommManager.ConnectionState.Disconnected -> {
+                        com.andrerinas.openheadunit.utils.CarLink.onSessionEnded()
                         selfLauncherManager.onConnectionEnded(state)
                         if (hasEverConnected || state.hadPhysicalConnection) {
                             hasEverConnected = true
@@ -1627,7 +1631,7 @@ class AapService : Service() {
         SessionWakeLock.onSessionEnded()
         // Neither side ended it: a link that dropped mid-drive, which usually comes straight back.
         ProjectionAirplaneMode.onSessionEnded(this, holdForResume = !state.isClean && !state.isUserExit)
-        TripLog.onSessionEnded(this, userExit = state.isUserExit)
+        TripLog.onSessionEnded(this, userExit = state.isUserExit, planned = state.isSettingsRestart)
         EarphoneDropGuard.stop()
 
         carKeysManager.onSessionEnded()
@@ -2140,8 +2144,8 @@ class AapService : Service() {
         )
         AppLog.i("Registered wake detection receiver (${wakeFilter.countActions()} actions)")
 
-        // Registered whether or not a device is chosen: the list can change while the service
-        // runs, and the handler returns on its first line when it is empty.
+        // Registered whether or not a device is chosen: the lists can change while the service
+        // runs, and the handler does nothing for a device on neither of them.
         ContextCompat.registerReceiver(
             this, btAutoDisconnectReceiver,
             IntentFilter().apply {
@@ -2164,9 +2168,7 @@ class AapService : Service() {
                 android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED -> false
                 else -> return
             }
-            val watched = App.provide(this@AapService).settings.autoDisconnectBluetoothDeviceMacs
-            if (watched.isEmpty()) return
-
+            val unitSettings = App.provide(this@AapService).settings
             val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
             } else {
@@ -2174,6 +2176,17 @@ class AapService : Service() {
                 intent.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE)
             }
             val mac = device?.address
+
+            // The car's stereo is what tells the car from a two-wheeler, and it is usually late:
+            // it boots with the ignition and connects after the session is already up.
+            if (com.andrerinas.openheadunit.utils.CarLink.onAclEvent(this@AapService, unitSettings, mac, connected) &&
+                commManager.isConnected) {
+                AppLog.i("AapService: the car's Bluetooth connected after this session began as another vehicle; starting it again as a car.")
+                commManager.restartForVehicleType()
+            }
+
+            val watched = unitSettings.autoDisconnectBluetoothDeviceMacs
+            if (watched.isEmpty()) return
 
             when (BtAutoDisconnectPolicy.onAclEvent(watched, mac, connected)) {
                 BtAutoDisconnectArm.IGNORE -> {}

@@ -5,7 +5,6 @@ import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.aap.AapMessage
 import com.andrerinas.openheadunit.aap.NarrowBandProfilePolicy
 import com.andrerinas.openheadunit.aap.VehicleIdentityPolicy
-import com.andrerinas.openheadunit.aap.VehicleTypePolicy
 import com.andrerinas.openheadunit.input.KeyCode
 import com.andrerinas.openheadunit.aap.protocol.AudioConfigs
 import com.andrerinas.openheadunit.aap.protocol.Channel
@@ -16,6 +15,7 @@ import com.andrerinas.openheadunit.aap.protocol.proto.Sensors
 import com.andrerinas.openheadunit.connection.wifi.direct.WifiBandCapability
 import com.andrerinas.openheadunit.decoder.video.VideoDecoder
 import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.CarLink
 import com.andrerinas.openheadunit.utils.HeadUnitScreenConfig
 import com.andrerinas.openheadunit.utils.VideoFallbackPolicy
 import com.andrerinas.openheadunit.aap.AudioSessionConfig
@@ -326,8 +326,8 @@ internal class ServiceDiscoveryResponse(context: Context, audioConfig: AudioSess
             // make/model/year and a hash of this id, and on a hit it stamps the stored vehicle type
             // over the one we declare. A different id misses that lookup, so our claim survives;
             // reusing one would make a changed type arrive as the old one.
-            val vehicleType = VehicleTypePolicy.vehicleType(
-                settings.vehicleType, settings.useHeadUnitMicrophone)
+            // One unit may serve two vehicles: the car's own Bluetooth says which this session is.
+            val vehicleType = CarLink.typeForSession(context, settings)
             val announcedVehicleId = VehicleIdentityPolicy.vehicleId(settings.vehicleId, vehicleType)
 
             return Control.ServiceDiscoveryResponse.newBuilder().apply {

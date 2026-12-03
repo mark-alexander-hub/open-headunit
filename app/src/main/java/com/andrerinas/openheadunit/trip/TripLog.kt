@@ -141,6 +141,8 @@ object TripLog {
     private var live: Live? = null
     private var shortStart: ShortStart? = null
     private var sessionActive = false
+    /** The session that last ended was taken down by the unit itself, to come straight back. */
+    private var endedOnPurpose = false
     /** Elapsed-realtime of the app opening, the screen coming on or the last session ending. */
     @Volatile private var waitingSince = SystemClock.elapsedRealtime()
 
@@ -217,15 +219,18 @@ object TripLog {
         val last = trips.firstOrNull()
         val short = shortStart?.takeIf { now - it.endedMs in 0..RESUME_WINDOW_MS }
         shortStart = null
+        // A restart of the unit's own (new settings, the other vehicle) is not a link that dropped.
+        val drop = if (endedOnPurpose) 0 else 1
+        endedOnPurpose = false
         live = if (short != null) {
             AppLog.i("TripLog: session back within ${(now - short.endedMs) / 1000}s of a short start, continuing the trip")
-            Live(short.trip.startMs, short.trip.batteryStart, short.trip.linkDrops + 1, short.trip.gaps,
+            Live(short.trip.startMs, short.trip.batteryStart, short.trip.linkDrops + drop, short.trip.gaps,
                 short.trip.battery, short.trip.connectMs, short.trip.videoMs, short.cpuMax, short.batteryMax,
                 short.trip.steps)
         } else if (last != null && now - last.endMs in 0..RESUME_WINDOW_MS) {
             AppLog.i("TripLog: session back within ${(now - last.endMs) / 1000}s, continuing the trip")
             // The first connect of the trip is the one worth timing, not a reconnect.
-            Live(last.startMs, last.batteryStart, last.linkDrops + 1, last.gaps, last.battery,
+            Live(last.startMs, last.batteryStart, last.linkDrops + drop, last.gaps, last.battery,
                 last.connectMs, last.videoMs, last.cpuMaxMilliC, last.batteryMaxMilliC, last.steps)
                 .also { it.resumed = true }
         } else {
@@ -286,10 +291,11 @@ object TripLog {
     }
 
     @Synchronized
-    fun onSessionEnded(context: Context, userExit: Boolean) {
+    fun onSessionEnded(context: Context, userExit: Boolean, planned: Boolean = false) {
         // The service's destroy repeats the end of a session that already ended; only the first counts.
         if (!sessionActive) return
         sessionActive = false
+        endedOnPurpose = planned
         waitingSince = SystemClock.elapsedRealtime()
         stepsSeen.clear()
         handler.removeCallbacksAndMessages(null)

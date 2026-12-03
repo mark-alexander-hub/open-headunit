@@ -259,6 +259,12 @@
             </intent-filter>
         </service>
         <service android:name=".location.GpsLocationService" />
+        <!-- Stays behind while a Parked app is open and starts the head unit again once the unit
+             has been put down and picked up. -->
+        <service
+            android:name=".trip.ParkedWatchService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <service
             android:name=".main.FloatingButtonService"
             android:exported="false" />
