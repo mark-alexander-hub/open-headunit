@@ -5,6 +5,7 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import androidx.annotation.RequiresApi
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -101,6 +102,7 @@ internal object EarphoneDropGuard {
         sendKey?.invoke(keyCode)
     }
 
+    @RequiresApi(23)
     private fun isEarphone(device: AudioDeviceInfo): Boolean =
         device.isSink && EarphoneBoost.isEarphoneType(device.type)
 }

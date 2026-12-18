@@ -1,6 +1,7 @@
 package com.andrerinas.openheadunit.utils
 
 import android.content.Context
+import android.os.Build
 import com.andrerinas.openheadunit.App
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
@@ -120,12 +121,21 @@ object ProjectionAirplaneMode {
     }
 
     private fun isAirplaneModeOn(context: Context): Boolean =
-        android.provider.Settings.Global.getInt(
-            context.contentResolver, android.provider.Settings.Global.AIRPLANE_MODE_ON, 0
-        ) != 0
+        if (Build.VERSION.SDK_INT >= 17) {
+            android.provider.Settings.Global.getInt(
+                context.contentResolver, android.provider.Settings.Global.AIRPLANE_MODE_ON, 0
+            ) != 0
+        } else {
+            @Suppress("DEPRECATION")
+            android.provider.Settings.System.getInt(
+                context.contentResolver, android.provider.Settings.System.AIRPLANE_MODE_ON, 0
+            ) != 0
+        }
 
     /** True when airplane mode spares both WiFi and Bluetooth. Unset means Android's default: all. */
     fun radiosAreSafe(context: Context): Boolean {
+        // Below Android 4.2 the radio list is not readable, so it is never called safe.
+        if (Build.VERSION.SDK_INT < 17) return false
         val radios = android.provider.Settings.Global.getString(
             context.contentResolver, android.provider.Settings.Global.AIRPLANE_MODE_RADIOS
         ) ?: return false

@@ -3,6 +3,7 @@ package com.andrerinas.openheadunit.aap
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.annotation.SuppressLint
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +21,8 @@ internal object EarphoneBoost {
     /** The mixer's ceiling for one channel's gain with the boost on. */
     const val MAX_GAIN = 2.5f
 
+    // Constants inlined at compile time; only compared against devices from API 23 calls.
+    @SuppressLint("InlinedApi")
     private val EARPHONE_TYPES = buildSet {
         add(AudioDeviceInfo.TYPE_WIRED_HEADSET)
         add(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)

@@ -102,6 +102,8 @@ object ParkingSpot {
         handler.post { lastTracked?.let { save(app, it) } }
     }
 
+    // Only ever removes a listener this object registered, which needed the permission already.
+    @SuppressLint("MissingPermission")
     private fun releaseTracker(app: Context) {
         val t = tracker ?: return
         tracker = null
@@ -189,6 +191,7 @@ object ParkingSpot {
         }
     }
 
+    @SuppressLint("MissingPermission") // removes our own listener, registered with the permission
     private fun finish(context: Context, lm: LocationManager) {
         val l = listener ?: return
         listener = null
