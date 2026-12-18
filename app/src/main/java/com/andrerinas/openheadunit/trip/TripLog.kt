@@ -29,6 +29,8 @@ import org.json.JSONObject
  * connecting, and from there to the first video frame.
  */
 object TripLog {
+    /** The clock at class load, or 0 where android.os is only stubbed (JVM tests). */
+    private fun processClock(): Long = try { SystemClock.elapsedRealtime() } catch (_: RuntimeException) { 0L }
 
     private const val PREFS = "trip_log"
     private const val KEY_TRIPS = "trips"
@@ -137,14 +139,15 @@ object TripLog {
     /** A first stretch too short to save, kept so a link drop in it does not start a second trip. */
     private class ShortStart(val trip: Live, val endedMs: Long, val cpuMax: Int, val batteryMax: Int)
 
-    private val handler = Handler(Looper.getMainLooper())
+    // Lazy: the media control path calls onMusic in JVM tests, where Looper is not there.
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
     private var live: Live? = null
     private var shortStart: ShortStart? = null
     private var sessionActive = false
     /** The session that last ended was taken down by the unit itself, to come straight back. */
     private var endedOnPurpose = false
     /** Elapsed-realtime of the app opening, the screen coming on or the last session ending. */
-    @Volatile private var waitingSince = SystemClock.elapsedRealtime()
+    @Volatile private var waitingSince = processClock()
 
     /** Elapsed-realtime of the first time each [Step] happened while waiting for a session. */
     private val stepsSeen = java.util.concurrent.ConcurrentHashMap<Step, Long>()

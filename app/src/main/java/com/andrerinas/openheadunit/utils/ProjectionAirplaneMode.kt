@@ -107,7 +107,8 @@ object ProjectionAirplaneMode {
     private suspend fun ensureRoute(context: Context): Boolean {
         if (OemAppManager.checkAvailableBackend() != OemAppManager.ExecutionBackend.NONE) return true
         val rootGrantedBefore = App.provide(context).settings.wifiRestartRootGranted
-        if (rootGrantedBefore && Shell.isAppGrantedRoot() == null && WifiStackRecovery.requestRoot()) return true
+        if (rootGrantedBefore && LibsuAvailability.usable() && Shell.isAppGrantedRoot() == null &&
+            WifiStackRecovery.requestRoot()) return true
         AppLog.w("ProjectionAirplaneMode: no root and no local ADB, cannot switch airplane mode.")
         return false
     }

@@ -25,7 +25,7 @@ internal object EarphoneDropGuard {
     private const val SETTLE_MS = 1_500L
     private const val RESUME_WINDOW_MS = 10 * 60_000L
 
-    private val handler = Handler(Looper.getMainLooper())
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
     private var callback: AudioDeviceCallback? = null
     private var audioManager: AudioManager? = null
     private var sendKey: ((Int) -> Unit)? = null
