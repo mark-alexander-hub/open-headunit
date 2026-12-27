@@ -2914,7 +2914,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                         )
                     }
                     val unitsOwnFailure = P2pStackWedgePolicy.failureIsTheUnits(
-                        System.currentTimeMillis(), wifiRestartInFlight, // the clock the restart times are kept on
+                        SystemClock.elapsedRealtime(), wifiRestartInFlight, // the clock the restart times are kept on
                         synchronized(wedgeLock) { wifiRestartTimes.toList() },
                     )
                     if (!unitsOwnFailure) {
