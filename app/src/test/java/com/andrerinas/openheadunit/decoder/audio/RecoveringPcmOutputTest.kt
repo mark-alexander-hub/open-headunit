@@ -520,4 +520,79 @@ class RecoveringPcmOutputTest {
             }
         }
     }
+
+    /** A sink whose Bluetooth stream sleeps: it takes [buffer] samples, then nothing until it is awake. */
+    private class SleepingSink(val buffer: Int, val nowMs: () -> Long) : PcmOutput {
+        override val name = "AudioTrack"
+        override val capacityFrames = 19200
+        override var bufferFrames = 12960
+        override val burstFrames = 480
+        override val underruns = 0
+        var awakeAtMs = Long.MAX_VALUE
+        var sinceSleep = 0
+        override fun start() {}
+        override fun pause() {}
+        override fun close() {}
+        override fun setBufferFrames(frames: Int): Int { bufferFrames = frames; return frames }
+        override fun write(data: ShortArray, offset: Int, count: Int): Int {
+            if (nowMs() >= awakeAtMs) return count
+            val n = minOf(count, buffer - sinceSleep).coerceAtLeast(0)
+            sinceSleep += n
+            return n
+        }
+    }
+
+    private fun promptIntoSleepingRadio(wakeMs: Long): Pair<Int, Long> {
+        var now = 0L
+        var opens = 0
+        val sink = SleepingSink(12960 * 2) { now }.apply { awakeAtMs = 0 }
+        val output = RecoveringPcmOutput(sink, { opens++; sink }, { now }, {}, wakeGraceMs = 2500)
+        val pcm = ShortArray(960)
+        output.start()
+        repeat(300) { output.write(pcm, 0, pcm.size); now += 10 } // an earlier prompt, heard in full
+        output.pause()
+        now += 20_000 // the radio's stream goes to sleep
+        sink.sinceSleep = 0
+        val promptAt = now
+        sink.awakeAtMs = now + wakeMs
+        output.start()
+        var offset = 0
+        var heardAt = -1L
+        while (now < promptAt + 6000 && heardAt < 0) {
+            val n = output.write(pcm, offset, pcm.size - offset)
+            if (n > 0) {
+                offset = (offset + n) % pcm.size
+                if (now >= sink.awakeAtMs) heardAt = now
+            } else now++
+        }
+        return opens to heardAt - promptAt
+    }
+
+    @Test fun `a prompt that fills the buffer of a sleeping car radio waits for it to wake`() {
+        // 19 Dec, the Ford: 704 ms from the prompt's start to the stream running, with 270 ms of
+        // buffer to fill meanwhile. The fill is not proof that the output runs.
+        assertEquals(0 to 704L, promptIntoSleepingRadio(704))
+        assertEquals(0 to 1400L, promptIntoSleepingRadio(1400))
+    }
+
+    @Test fun `a sleeping radio that never wakes is still reopened`() {
+        assertTrue(promptIntoSleepingRadio(60_000).first > 0)
+    }
+
+    @Test fun `music that stalls after it has been running is reopened after half a second`() {
+        var now = 0L
+        var opens = 0
+        val first = Device(recordAccepted = false)
+        val output = RecoveringPcmOutput(first, { opens++; Device(recordAccepted = false) }, { now }, {}, wakeGraceMs = 2500)
+        val pcm = ShortArray(960)
+        repeat(500) { output.write(pcm, 0, pcm.size); now += 10 }
+        first.result = 0
+        output.write(pcm, 0, pcm.size)
+        now += 499
+        output.write(pcm, 0, pcm.size)
+        assertEquals(0, opens)
+        now += 1
+        output.write(pcm, 0, pcm.size)
+        assertEquals(1, opens)
+    }
 }

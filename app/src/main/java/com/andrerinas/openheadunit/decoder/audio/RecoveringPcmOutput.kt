@@ -14,6 +14,8 @@ internal class RecoveringPcmOutput(
 ) : PcmOutput {
     companion object {
         val DEFAULT_RETRY_DELAYS_MS = longArrayOf(1000L, 2000L, 5000L)
+        /** Stereo samples per frame, times two: the mixer thread and the HAL hold some as well. */
+        private const val HELD_SAMPLES_PER_FRAME = 4L
     }
     private var delegate: PcmOutput? = initial
     private var metadata = PcmOutputMetadata(initial)
@@ -112,7 +114,7 @@ internal class RecoveringPcmOutput(
             // Positive writes clear the stall timer immediately. Only sustained output
             // renews reopen attempts and cooldowns; a one-second success/failure loop must
             // not keep reacquiring focus and interrupting the car radio indefinitely.
-            watchdog.onProgress(0, nowMs())
+            watchdog.onProgress(0, nowMs(), progress, live.capacityFrames * HELD_SAMPLES_PER_FRAME)
             noteProgress(progress)
             if (result >= 0) return if (prefix) 0 else result
         }
