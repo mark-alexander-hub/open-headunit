@@ -117,6 +117,7 @@ import com.andrerinas.openheadunit.utils.WifiStackRecovery
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.andrerinas.openheadunit.utils.ProjectionAirplaneMode
+import com.andrerinas.openheadunit.connection.wifi.scan.ProjectionScanPause
 import com.andrerinas.openheadunit.connection.wifi.modes.helper.HelperStrategy
 import com.andrerinas.openheadunit.connection.wifi.modes.nativeaa.NativeStrategy
 import com.andrerinas.openheadunit.connection.wifi.WifiLauncherMode
@@ -248,6 +249,7 @@ class SettingsFragment : Fragment() {
     private var pendingAppLanguage by pending::appLanguage
     private var pendingAutoRestartWifi by pending::autoRestartWifi
     private var pendingAirplaneWhileProjecting by pending::airplaneWhileProjecting
+    private var pendingPauseWifiScan by pending::pauseWifiScan
     private var pendingEarphoneDropGuard by pending::earphoneDropGuard
     private var pendingEarphoneBoost by pending::earphoneBoost
     private var pendingSleepAfterTrip by pending::sleepAfterTrip
@@ -814,6 +816,7 @@ class SettingsFragment : Fragment() {
         pendingHeadunitServerAutoWifiScan?.let { if (it != settings.headunitServerAutoWifiScan) settings.headunitServerAutoWifiScan = it }
         pendingAutoRestartWifi?.let { if (it != settings.autoRestartWifiWhenP2pStuck) settings.autoRestartWifiWhenP2pStuck = it }
         pendingAirplaneWhileProjecting?.let { if (it != settings.airplaneModeWhileProjecting) settings.airplaneModeWhileProjecting = it }
+        pendingPauseWifiScan?.let { if (it != settings.pauseWifiScanWhileProjecting) settings.pauseWifiScanWhileProjecting = it }
         pendingTripLog?.let { if (it != settings.tripLog) settings.tripLog = it }
         pendingSleepAfterTrip?.let { if (it != settings.sleepAfterTrip) settings.sleepAfterTrip = it }
         pendingEarphoneBoost?.let { if (it != settings.earphoneBoost) settings.earphoneBoost = it }
@@ -5534,6 +5537,18 @@ class SettingsFragment : Fragment() {
                 if (isChecked) probeAirplaneRoute()
             }
         ))
+        if (ProjectionScanPause.isSupported) items.add(SettingItem.ToggleSettingEntry(
+            stableId = "pauseWifiScanWhileProjecting",
+            nameResId = R.string.pause_wifi_scan_title,
+            descriptionResId = R.string.pause_wifi_scan_description,
+            isChecked = pendingPauseWifiScan ?: settings.pauseWifiScanWhileProjecting,
+            onCheckedChanged = { isChecked ->
+                pendingPauseWifiScan = isChecked
+                checkChanges()
+                updateSettingsList()
+                if (isChecked) probeScanPauseRoute()
+            }
+        ))
         items.add(SettingItem.ToggleSettingEntry(
             stableId = "tripLog",
             nameResId = R.string.trip_log_title,
@@ -5589,6 +5604,18 @@ class SettingsFragment : Fragment() {
             if (rootGranted) settings.wifiRestartRootGranted = true
             val ready = rootGranted || WifiStackRecovery.availableRoute() == OemAppManager.ExecutionBackend.ADB
             val message = if (ready) R.string.sleep_after_trip_ready else R.string.auto_restart_wifi_unavailable_short
+            ToastUtils.showToast(ctx, message, Toast.LENGTH_LONG, force = true)
+        }
+    }
+
+    /** Same as [probeSleepRoute], for the paused WiFi searches. */
+    private fun probeScanPauseRoute() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = context ?: return@launch
+            val rootGranted = WifiStackRecovery.requestRoot()
+            if (rootGranted) settings.wifiRestartRootGranted = true
+            val ready = rootGranted || WifiStackRecovery.availableRoute() == OemAppManager.ExecutionBackend.ADB
+            val message = if (ready) R.string.pause_wifi_scan_ready else R.string.auto_restart_wifi_unavailable_short
             ToastUtils.showToast(ctx, message, Toast.LENGTH_LONG, force = true)
         }
     }

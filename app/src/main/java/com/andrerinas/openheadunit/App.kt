@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.andrerinas.openheadunit.utils.OemAppManager
 import com.andrerinas.openheadunit.utils.ProjectionAirplaneMode
+import com.andrerinas.openheadunit.connection.wifi.scan.ProjectionScanPause
 import com.andrerinas.openheadunit.trip.TripLog
 import com.andrerinas.openheadunit.trip.TripSleep
 import androidx.appcompat.app.AppCompatDelegate
@@ -185,6 +186,7 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
 
         // A session that ended with the process killed left airplane mode on; undo it now.
         if (settings.airplaneModeSetBySession) ProjectionAirplaneMode.onSessionEnded(this)
+        if (settings.wifiScanPausedBySession) ProjectionScanPause.onSessionEnded(this)
     }
 
     private var unlockedInitDone = false

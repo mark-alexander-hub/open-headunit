@@ -1680,6 +1680,9 @@
     <string name="auto_restart_wifi_unavailable_short">No root or local ADB on this unit, so this cannot work here.</string>
     <string name="airplane_while_projecting_title">Airplane mode while projecting</string>
     <string name="airplane_while_projecting_description">Mobile network off in a session (no SIM calls); WiFi, Bluetooth stay. Root/ADB.</string>
+    <string name="pause_wifi_scan_title">Pause WiFi searches while projecting</string>
+    <string name="pause_wifi_scan_description">Stops the short freezes near public hotspots. No WiFi network joins. Root/ADB.</string>
+    <string name="pause_wifi_scan_ready">Ready. WiFi searches will stop with each session and start again after it.</string>
     <string name="airplane_while_projecting_ready">Ready. Airplane mode will turn on with each session and off after it.</string>
     <string name="airplane_while_projecting_unsafe">Airplane mode on this unit also turns off WiFi or Bluetooth, which would end the session, so it will be left alone.</string>
     <string name="trip_log_title">Trip report and parking spot</string>

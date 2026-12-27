@@ -144,7 +144,7 @@ object TripLog {
     private var live: Live? = null
     private var shortStart: ShortStart? = null
     private var sessionActive = false
-    /** The session that last ended was taken down by the unit itself, to come straight back. */
+    /** The session that last ended was ended by the unit or by the phone, not by the link. */
     private var endedOnPurpose = false
     /** Elapsed-realtime of the app opening, the screen coming on or the last session ending. */
     @Volatile private var waitingSince = processClock()
@@ -152,7 +152,11 @@ object TripLog {
     /** Elapsed-realtime of the first time each [Step] happened while waiting for a session. */
     private val stepsSeen = java.util.concurrent.ConcurrentHashMap<Step, Long>()
 
-    /** From the app's start and the screen-on broadcast: the moment a connection is wanted. */
+    /**
+     * From the app's start, the screen-on broadcast and the phone's own Bluetooth arrival: the
+     * moment a connection is wanted. Without the last one, a unit switched on before its phone was
+     * near counted the wait for the phone as a slow connection (85 s logged, 11 s real).
+     */
     fun noteWaitingStarted() {
         if (!sessionActive) waitingSince = SystemClock.elapsedRealtime()
     }
@@ -222,7 +226,8 @@ object TripLog {
         val last = trips.firstOrNull()
         val short = shortStart?.takeIf { now - it.endedMs in 0..RESUME_WINDOW_MS }
         shortStart = null
-        // A restart of the unit's own (new settings, the other vehicle) is not a link that dropped.
+        // A restart of the unit's own (new settings, the other vehicle) is not a link that dropped,
+        // and neither is a phone that said goodbye and then came back, as it does on arriving home.
         val drop = if (endedOnPurpose) 0 else 1
         endedOnPurpose = false
         live = if (short != null) {
@@ -294,11 +299,11 @@ object TripLog {
     }
 
     @Synchronized
-    fun onSessionEnded(context: Context, userExit: Boolean, planned: Boolean = false) {
+    fun onSessionEnded(context: Context, userExit: Boolean, onPurpose: Boolean = false) {
         // The service's destroy repeats the end of a session that already ended; only the first counts.
         if (!sessionActive) return
         sessionActive = false
-        endedOnPurpose = planned
+        endedOnPurpose = onPurpose
         waitingSince = SystemClock.elapsedRealtime()
         stepsSeen.clear()
         handler.removeCallbacksAndMessages(null)

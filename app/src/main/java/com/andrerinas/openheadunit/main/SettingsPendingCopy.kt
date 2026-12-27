@@ -61,6 +61,7 @@ class SettingsPendingCopy {
     var appLanguage: String? = null
     var autoRestartWifi: Boolean? = null
     var airplaneWhileProjecting: Boolean? = null
+    var pauseWifiScan: Boolean? = null
     var earphoneDropGuard: Boolean? = null
     var earphoneBoost: Boolean? = null
     var sleepAfterTrip: Boolean? = null
@@ -180,6 +181,7 @@ class SettingsPendingCopy {
         appLanguage = settings.appLanguage
         autoRestartWifi = settings.autoRestartWifiWhenP2pStuck
         airplaneWhileProjecting = settings.airplaneModeWhileProjecting
+        pauseWifiScan = settings.pauseWifiScanWhileProjecting
         earphoneDropGuard = settings.earphoneDropGuard
         earphoneBoost = settings.earphoneBoost
         sleepAfterTrip = settings.sleepAfterTrip
@@ -313,6 +315,7 @@ class SettingsPendingCopy {
         appLanguage != settings.appLanguage ||
         autoRestartWifi != settings.autoRestartWifiWhenP2pStuck ||
         airplaneWhileProjecting != settings.airplaneModeWhileProjecting ||
+        pauseWifiScan != settings.pauseWifiScanWhileProjecting ||
         earphoneDropGuard != settings.earphoneDropGuard ||
         earphoneBoost != settings.earphoneBoost ||
         sleepAfterTrip != settings.sleepAfterTrip ||

@@ -73,6 +73,7 @@ import com.andrerinas.openheadunit.connection.wifi.modes.nativeaa.zbt.ZbtDaemonR
 import com.andrerinas.openheadunit.connection.wifi.modes.nativeaa.suding.SudingProbe
 import com.andrerinas.openheadunit.connection.wifi.modes.nativeaa.zjsocket.ZjSocketProbe
 import com.andrerinas.openheadunit.utils.ProjectionAirplaneMode
+import com.andrerinas.openheadunit.connection.wifi.scan.ProjectionScanPause
 import com.andrerinas.openheadunit.utils.SessionWakeLock
 import com.andrerinas.openheadunit.trip.TripLog
 import com.andrerinas.openheadunit.utils.AppLog
@@ -1937,6 +1938,7 @@ class AapService : Service() {
         nightModeManager?.start()
         SessionWakeLock.onSessionStarted(this)
         ProjectionAirplaneMode.onSessionStarted(this)
+        ProjectionScanPause.onSessionStarted(this)
         TripLog.onSessionStarted(this)
         if (settings.earphoneDropGuard) {
             EarphoneDropGuard.start(this) { code ->
@@ -2341,7 +2343,9 @@ class AapService : Service() {
         SessionWakeLock.onSessionEnded()
         // Neither side ended it: a link that dropped mid-drive, which usually comes straight back.
         ProjectionAirplaneMode.onSessionEnded(this, holdForResume = !state.isClean && !state.isUserExit)
-        TripLog.onSessionEnded(this, userExit = state.isUserExit, planned = state.isSettingsRestart)
+        ProjectionScanPause.onSessionEnded(this, holdForResume = !state.isClean && !state.isUserExit)
+        TripLog.onSessionEnded(this, userExit = state.isUserExit,
+            onPurpose = state.isSettingsRestart || state.isClean)
         EarphoneDropGuard.stop()
 
         carKeysManager.onSessionEnded()
@@ -4011,6 +4015,7 @@ class AapService : Service() {
         stopService(GpsLocationService.intent(this))
         SessionWakeLock.onSessionEnded()
         ProjectionAirplaneMode.onSessionEnded(this)
+        ProjectionScanPause.onSessionEnded(this)
         TripLog.onSessionEnded(this, userExit = true)
         EarphoneDropGuard.stop()
         try {
@@ -4579,6 +4584,8 @@ class AapService : Service() {
                     AppLog.i("AapService: Bluetooth auto-start: nothing to do, ${veto ?: "this mode needs no rebuild"}.")
                 } else {
                     AppLog.i("AapService: Bluetooth auto-start: $actions")
+                    // Not for the ACL of our own wake poke: that one is vetoed as an attempt in flight.
+                    if (actions.forceRearmWireless || actions.armWirelessIfIdle) TripLog.noteWaitingStarted()
                 }
                 if (actions.clearUserExit) {
                     userExitedAA = false

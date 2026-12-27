@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.utils.ProjectionAirplaneMode
+import com.andrerinas.openheadunit.connection.wifi.scan.ProjectionScanPause
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.ToastUtils
 import com.google.android.material.card.MaterialCardView
@@ -60,8 +61,10 @@ object ParkedDialog {
         }
         // Opening this is the user using the unit, not a unit left behind after a trip.
         TripSleep.cancel()
-        // A stream needs the unit's own data, which a session's airplane mode may still be holding.
+        // A stream needs the unit's own data, which a session's airplane mode or paused WiFi
+        // search may still be holding.
         ProjectionAirplaneMode.restoreNow(activity)
+        ProjectionScanPause.onSessionEnded(activity)
         val apps = installed(activity)
 
         val column = LinearLayout(activity).apply {

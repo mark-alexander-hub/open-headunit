@@ -692,6 +692,19 @@ class Settings(private val context: Context) {
         // commit, not apply: the process can be killed seconds after a session ends.
         set(value) { prefs.edit().putBoolean("airplane-mode-set-by-session", value).commit() }
 
+    /**
+     * Stop this unit's own WiFi searches for the length of a session, through root or local ADB.
+     * See [com.andrerinas.openheadunit.connection.wifi.scan.ProjectionScanPause].
+     */
+    var pauseWifiScanWhileProjecting: Boolean
+        get() = prefs.getBoolean("pause-wifi-scan-while-projecting", false)
+        set(value) = prefs.edit().putBoolean("pause-wifi-scan-while-projecting", value).apply()
+
+    /** Set while a session holds the searches off, so a killed process undoes it on its next start. */
+    var wifiScanPausedBySession: Boolean
+        get() = prefs.getBoolean("wifi-scan-paused-by-session", false)
+        set(value) { prefs.edit().putBoolean("wifi-scan-paused-by-session", value).commit() }
+
     /** Keep a short report of each trip and where it ended. See [com.andrerinas.openheadunit.trip.TripLog]. */
     var tripLog: Boolean
         get() = prefs.getBoolean("trip-log", false)
