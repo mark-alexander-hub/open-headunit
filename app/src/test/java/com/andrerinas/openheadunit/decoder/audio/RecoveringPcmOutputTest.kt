@@ -542,11 +542,11 @@ class RecoveringPcmOutputTest {
         }
     }
 
-    private fun promptIntoSleepingRadio(wakeMs: Long): Pair<Int, Long> {
+    private fun promptIntoSleepingRadio(wakeMs: Long, reopenedAt: MutableList<Long> = mutableListOf()): Pair<Int, Long> {
         var now = 0L
         var opens = 0
         val sink = SleepingSink(12960 * 2) { now }.apply { awakeAtMs = 0 }
-        val output = RecoveringPcmOutput(sink, { opens++; sink }, { now }, {}, wakeGraceMs = 2500)
+        val output = RecoveringPcmOutput(sink, { opens++; reopenedAt += now; sink }, { now }, {}, wakeGraceMs = 2500)
         val pcm = ShortArray(960)
         output.start()
         repeat(300) { output.write(pcm, 0, pcm.size); now += 10 } // an earlier prompt, heard in full
@@ -565,6 +565,7 @@ class RecoveringPcmOutputTest {
                 if (now >= sink.awakeAtMs) heardAt = now
             } else now++
         }
+        reopenedAt.replaceAll { it - promptAt }
         return opens to heardAt - promptAt
     }
 
@@ -576,7 +577,9 @@ class RecoveringPcmOutputTest {
     }
 
     @Test fun `a sleeping radio that never wakes is still reopened`() {
-        assertTrue(promptIntoSleepingRadio(60_000).first > 0)
+        val reopenedAt = mutableListOf<Long>()
+        promptIntoSleepingRadio(60_000, reopenedAt)
+        assertEquals("the full grace, and no more", 2500L, reopenedAt.first())
     }
 
     @Test fun `music that stalls after it has been running is reopened after half a second`() {

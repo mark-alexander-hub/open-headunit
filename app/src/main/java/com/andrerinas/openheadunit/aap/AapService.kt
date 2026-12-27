@@ -2345,7 +2345,7 @@ class AapService : Service() {
         ProjectionAirplaneMode.onSessionEnded(this, holdForResume = !state.isClean && !state.isUserExit)
         ProjectionScanPause.onSessionEnded(this, holdForResume = !state.isClean && !state.isUserExit)
         TripLog.onSessionEnded(this, userExit = state.isUserExit,
-            onPurpose = state.isSettingsRestart || state.isClean)
+            planned = state.isSettingsRestart, phoneLeft = state.isClean)
         EarphoneDropGuard.stop()
 
         carKeysManager.onSessionEnded()
@@ -4573,6 +4573,9 @@ class AapService : Service() {
                     groupUp = launcher?.hasLiveNetwork(),
                     networkComingUp = networkComingUp
                 )
+                // Also when there is nothing to arm: a unit already waiting is one the phone has now
+                // reached. Not for the ACL of our own wake poke, which is an attempt in flight.
+                if (!sessionUp && attemptInFlight != true) TripLog.notePhoneArrived()
                 if (actions.doesNothing) {
                     val veto = BtAutoStartRearmPolicy.vetoReason(
                         sessionUp = sessionUp,
@@ -4584,8 +4587,6 @@ class AapService : Service() {
                     AppLog.i("AapService: Bluetooth auto-start: nothing to do, ${veto ?: "this mode needs no rebuild"}.")
                 } else {
                     AppLog.i("AapService: Bluetooth auto-start: $actions")
-                    // Not for the ACL of our own wake poke: that one is vetoed as an attempt in flight.
-                    if (actions.forceRearmWireless || actions.armWirelessIfIdle) TripLog.noteWaitingStarted()
                 }
                 if (actions.clearUserExit) {
                     userExitedAA = false

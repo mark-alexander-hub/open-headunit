@@ -11,14 +11,9 @@ import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 /**
  * Stops this unit's own WiFi searches for the length of a session.
@@ -41,22 +36,20 @@ object ProjectionScanPause {
 
     // Its own scope: the service's is cancelled on destroy, which is exactly when the undo runs.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val lock = Mutex()
+    private var keeper: ScanPauseKeeper? = null
     private var job: Job? = null
 
     @Synchronized
     fun onSessionStarted(context: Context) {
         val app = context.applicationContext
-        job?.cancel()
-        job = null
-        if (!isSupported || !App.provide(app).settings.pauseWifiScanWhileProjecting) return
-        job = scope.launch {
-            // Android can switch the searches back on for a network request, so ask again.
-            while (isActive) {
-                if (!lock.withLock { pause(app) }) return@launch
-                delay(ScanControlRenewal.INTERVAL_MS)
-            }
+        val settings = App.provide(app).settings
+        if (!isSupported || !settings.pauseWifiScanWhileProjecting) {
+            // Switched off since: an undo still waiting must run, not be cancelled for a session.
+            if (settings.wifiScanPausedBySession) onSessionEnded(app)
+            return
         }
+        job?.cancel()
+        job = scope.launch { keeperFor(app).hold() }
     }
 
     /** Also the recovery path on process start, after a session that never ended cleanly. */
@@ -66,31 +59,18 @@ object ProjectionScanPause {
         job?.cancel()
         job = scope.launch {
             if (holdForResume) delay(RESUME_HOLD_MS)
-            // Only the wait can be cancelled, never the restore itself.
-            withContext(NonCancellable) { lock.withLock { resume(app) } }
+            keeperFor(app).restore()
         }
     }
 
-    private suspend fun pause(context: Context): Boolean = withContext(NonCancellable) {
-        val settings = App.provide(context).settings
-        if (!ensureRoute(context)) return@withContext false
-        val first = !settings.wifiScanPausedBySession
-        // Flag first: if the process dies in between, the next start still undoes it.
-        settings.wifiScanPausedBySession = true
-        val ok = run(context, "off")
-        if (ok && first) AppLog.i("ProjectionScanPause: this unit's WiFi searches are paused for the session.")
-        if (!ok && first) settings.wifiScanPausedBySession = false
-        ok
-    }
-
-    private suspend fun resume(context: Context) {
-        val settings = App.provide(context).settings
-        if (!settings.wifiScanPausedBySession || !ensureRoute(context)) return
-        if (run(context, "on")) {
-            settings.wifiScanPausedBySession = false
-            AppLog.i("ProjectionScanPause: WiFi searches are back on.")
-        }
-    }
+    @Synchronized
+    private fun keeperFor(context: Context): ScanPauseKeeper = keeper ?: ScanPauseKeeper(
+        pending = { App.provide(context).settings.wifiScanPausedBySession },
+        setPending = { App.provide(context).settings.wifiScanPausedBySession = it },
+        route = { ensureRoute(context) },
+        switch = { enable -> run(context, if (enable) "on" else "off") },
+        log = { AppLog.i("ProjectionScanPause: $it") }
+    ).also { keeper = it }
 
     internal fun command(apkPath: String, state: String): String =
         "CLASSPATH='$apkPath' app_process /system/bin ${WifiScanSwitch::class.java.name} $state"

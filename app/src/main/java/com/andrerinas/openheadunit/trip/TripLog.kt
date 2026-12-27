@@ -73,7 +73,9 @@ object TripLog {
         val cpuMaxMilliC: Int = -1,
         val batteryMaxMilliC: Int = -1,
         /** Where the connect wait went: ms from the wait's start to each [Step], -1 when not seen. */
-        val steps: Map<Step, Long> = emptyMap()
+        val steps: Map<Step, Long> = emptyMap(),
+        /** Times the phone said goodbye and was back within the trip. Not a lost link, but not nothing. */
+        val phoneReturns: Int = 0
     ) {
         val durationMs: Long get() = endMs - startMs
 
@@ -88,6 +90,7 @@ object TripLog {
             put("batStart", batteryStart)
             put("batEnd", batteryEnd)
             put("linkDrops", linkDrops)
+            put("phoneReturns", phoneReturns)
             put("gaps", JSONArray().apply {
                 gaps.forEach { put(JSONObject().put("at", it.startMs).put("ms", it.durationMs)) }
             })
@@ -117,7 +120,8 @@ object TripLog {
                     o.optInt("cpuMax", -1), o.optInt("batMax", -1),
                     o.optJSONObject("steps")?.let { s ->
                         Step.values().mapNotNull { st -> if (s.has(st.key)) st to s.optLong(st.key) else null }.toMap()
-                    } ?: emptyMap())
+                    } ?: emptyMap(),
+                    o.optInt("phoneReturns"))
             }
         }
     }
@@ -125,7 +129,7 @@ object TripLog {
     private class Live(val startMs: Long, val batteryStart: Int, val linkDrops: Int, gaps: List<MusicGap>,
                        battery: List<BatterySample>, var connectMs: Long, var videoMs: Long,
                        val cpuMaxSoFar: Int = -1, val batteryMaxSoFar: Int = -1,
-                       val steps: Map<Step, Long> = emptyMap()) {
+                       val steps: Map<Step, Long> = emptyMap(), val phoneReturns: Int = 0) {
         val gaps = gaps.toMutableList()
         val battery = battery.toMutableList()
         var musicPlaying = false
@@ -144,21 +148,27 @@ object TripLog {
     private var live: Live? = null
     private var shortStart: ShortStart? = null
     private var sessionActive = false
-    /** The session that last ended was ended by the unit or by the phone, not by the link. */
-    private var endedOnPurpose = false
-    /** Elapsed-realtime of the app opening, the screen coming on or the last session ending. */
-    @Volatile private var waitingSince = processClock()
+    /** What ended the last session: the unit itself, the phone's goodbye, or else the link. */
+    private var endedByUnit = false
+    private var endedByPhone = false
+    /** From the app opening, the screen coming on, the last session ending or the phone arriving. */
+    private val wait = ConnectWait(processClock(), MAX_CONNECT_WAIT_MS)
+    private val waitingSince: Long get() = wait.since
 
     /** Elapsed-realtime of the first time each [Step] happened while waiting for a session. */
     private val stepsSeen = java.util.concurrent.ConcurrentHashMap<Step, Long>()
 
-    /**
-     * From the app's start, the screen-on broadcast and the phone's own Bluetooth arrival: the
-     * moment a connection is wanted. Without the last one, a unit switched on before its phone was
-     * near counted the wait for the phone as a slow connection (85 s logged, 11 s real).
-     */
+    /** From the app's start and the screen-on broadcast: the moment a connection is wanted. */
     fun noteWaitingStarted() {
-        if (!sessionActive) waitingSince = SystemClock.elapsedRealtime()
+        if (!sessionActive) wait.restart(SystemClock.elapsedRealtime())
+    }
+
+    /**
+     * The phone's own Bluetooth reached the unit. Without this, a unit switched on before its phone
+     * was near counted the wait for the phone as a slow connection (85 s logged, 12 s real).
+     */
+    fun notePhoneArrived() {
+        if (!sessionActive) wait.phoneArrived(SystemClock.elapsedRealtime())
     }
 
     /** A step of the connect happened; only the first of each while waiting counts. Any thread. */
@@ -205,7 +215,7 @@ object TripLog {
         try {
             val record = Trip(trip.startMs, System.currentTimeMillis(), trip.batteryStart, batteryNow,
                 trip.linkDrops, trip.gaps.toList(), trip.battery.toList(), trip.connectMs, trip.videoMs,
-                TripHeat.cpuMax, TripHeat.batteryMax, trip.steps)
+                TripHeat.cpuMax, TripHeat.batteryMax, trip.steps, trip.phoneReturns)
             val saved = load(context).let { if (trip.resumed) it.drop(1) else it }
             save(context, (listOf(record) + saved).take(MAX_TRIPS))
             trip.resumed = true
@@ -226,20 +236,23 @@ object TripLog {
         val last = trips.firstOrNull()
         val short = shortStart?.takeIf { now - it.endedMs in 0..RESUME_WINDOW_MS }
         shortStart = null
-        // A restart of the unit's own (new settings, the other vehicle) is not a link that dropped,
-        // and neither is a phone that said goodbye and then came back, as it does on arriving home.
-        val drop = if (endedOnPurpose) 0 else 1
-        endedOnPurpose = false
+        // A restart of the unit's own (new settings, the other vehicle) is not a link that dropped.
+        // A phone that said goodbye and came back, as it does on arriving home, is counted apart.
+        val drop = if (endedByUnit || endedByPhone) 0 else 1
+        val phoneReturn = if (endedByPhone && !endedByUnit) 1 else 0
+        endedByUnit = false
+        endedByPhone = false
         live = if (short != null) {
             AppLog.i("TripLog: session back within ${(now - short.endedMs) / 1000}s of a short start, continuing the trip")
             Live(short.trip.startMs, short.trip.batteryStart, short.trip.linkDrops + drop, short.trip.gaps,
                 short.trip.battery, short.trip.connectMs, short.trip.videoMs, short.cpuMax, short.batteryMax,
-                short.trip.steps)
+                short.trip.steps, short.trip.phoneReturns + phoneReturn)
         } else if (last != null && now - last.endMs in 0..RESUME_WINDOW_MS) {
             AppLog.i("TripLog: session back within ${(now - last.endMs) / 1000}s, continuing the trip")
             // The first connect of the trip is the one worth timing, not a reconnect.
             Live(last.startMs, last.batteryStart, last.linkDrops + drop, last.gaps, last.battery,
-                last.connectMs, last.videoMs, last.cpuMaxMilliC, last.batteryMaxMilliC, last.steps)
+                last.connectMs, last.videoMs, last.cpuMaxMilliC, last.batteryMaxMilliC, last.steps,
+                last.phoneReturns + phoneReturn)
                 .also { it.resumed = true }
         } else {
             val waited = SystemClock.elapsedRealtime() - waitingSince
@@ -299,12 +312,13 @@ object TripLog {
     }
 
     @Synchronized
-    fun onSessionEnded(context: Context, userExit: Boolean, onPurpose: Boolean = false) {
+    fun onSessionEnded(context: Context, userExit: Boolean, planned: Boolean = false, phoneLeft: Boolean = false) {
         // The service's destroy repeats the end of a session that already ended; only the first counts.
         if (!sessionActive) return
         sessionActive = false
-        endedOnPurpose = onPurpose
-        waitingSince = SystemClock.elapsedRealtime()
+        endedByUnit = planned
+        endedByPhone = phoneLeft
+        wait.restart(SystemClock.elapsedRealtime())
         stepsSeen.clear()
         handler.removeCallbacksAndMessages(null)
         TripSleep.onSessionEnded(context, userExit)
@@ -323,10 +337,10 @@ object TripLog {
         if (batteryEnd >= 0) trip.battery.add(BatterySample(now, batteryEnd))
         // A stop still open at the end is the music ending with the trip, not a drop.
         val record = Trip(trip.startMs, now, trip.batteryStart, batteryEnd, trip.linkDrops, trip.gaps,
-            trip.battery, trip.connectMs, trip.videoMs, TripHeat.cpuMax, TripHeat.batteryMax, trip.steps)
+            trip.battery, trip.connectMs, trip.videoMs, TripHeat.cpuMax, TripHeat.batteryMax, trip.steps, trip.phoneReturns)
         val saved = load(context).let { if (trip.resumed) it.drop(1) else it }
         save(context, (listOf(record) + saved).take(MAX_TRIPS))
-        AppLog.i("TripLog: trip saved, ${record.durationMs / 60_000} min, ${record.gaps.size} music gaps, ${record.linkDrops} link drops")
+        AppLog.i("TripLog: trip saved, ${record.durationMs / 60_000} min, ${record.gaps.size} music gaps, ${record.linkDrops} link drops, ${record.phoneReturns} phone returns")
         ParkingSpot.capture(context)
     }
 

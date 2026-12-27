@@ -113,7 +113,8 @@ object TripsDialog {
             body.addView(text(activity, "Music drops: " + trip.gaps.size + "  —  " +
                 trip.gaps.joinToString(", ") { time(it.startMs) + " (" + seconds(it.durationMs) + ")" }, GAP, 14f))
         }
-        body.addView(text(activity, "Link drops: " + trip.linkDrops, if (trip.linkDrops > 0) GAP else MUTED, 14f))
+        body.addView(text(activity, "Link drops: " + trip.linkDrops +
+            (if (trip.phoneReturns > 0) " · phone left and came back: " + trip.phoneReturns else ""), if (trip.linkDrops > 0) GAP else MUTED, 14f))
         mapUp(activity, trip)?.let { body.addView(text(activity, it, MUTED, 14f)) }
         steps(trip)?.let { body.addView(text(activity, it, MUTED, 13f)) }
         heat(trip)?.let { (line, hot) -> body.addView(text(activity, line, if (hot) GAP else MUTED, 14f)) }
