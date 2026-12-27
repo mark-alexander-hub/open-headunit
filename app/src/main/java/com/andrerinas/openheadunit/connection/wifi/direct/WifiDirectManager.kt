@@ -239,6 +239,11 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     @Volatile
     private var wifiRestartInFlight = false
     private var lastWedgeReportAtMs = 0L
+
+    // A create that failed behind the lock screen, asked again at the unlock; see LockedCreateRetryPolicy.
+    private var createFailedWhileLocked = false
+    private var unlockedAtMs = 0L
+    private val lockedCreateRetry = Runnable { refreshNativeCredentials() }
     // When the churn check last judged a window as another app cycling the stack, elapsedRealtime.
     @Volatile
     private var lastForeignChurnElapsedMs = 0L
@@ -791,12 +796,27 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         ConnectionIssues.clear(context, ConnectionIssue.WIFI_DIRECT_STACK_CYCLED)
         ConnectionIssues.clear(context, ConnectionIssue.WIFI_DIRECT_STACK_STUCK)
         ConnectionIssues.clear(context, ConnectionIssue.WIFI_RADIO_OFF)
+        createFailedWhileLocked = false
         synchronized(wedgeLock) { groupCreateFailures.clear() }
     }
 
     private fun noteP2pDisableEdge() {
         val now = SystemClock.elapsedRealtime()
         synchronized(wedgeLock) { addWedgeStamp(p2pDisableEdges, now) }
+    }
+
+    /** The unit was unlocked: ask again for a group that failed only because it was locked. */
+    fun onUnitUnlocked() {
+        unlockedAtMs = SystemClock.elapsedRealtime()
+        if (!createFailedWhileLocked) return
+        createFailedWhileLocked = false
+        AppLog.i("WifiDirectManager: the unit is unlocked, so the group that failed behind the lock screen is asked for again.")
+        scheduleLockedCreateRetry()
+    }
+
+    private fun scheduleLockedCreateRetry() {
+        handler.removeCallbacks(lockedCreateRetry)
+        handler.postDelayed(lockedCreateRetry, LockedCreateRetryPolicy.RETRY_DELAY_MS)
     }
 
     /** Count a failed group create, then judge whether the stack is wedged. */
@@ -2913,11 +2933,15 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                                 "finishing a create of ours rather than refusing to host one. Waiting for it."
                         )
                     }
-                    val unitsOwnFailure = P2pStackWedgePolicy.failureIsTheUnits(
+                    val lockRetry = LockedCreateRetryPolicy.afterFailure(
+                        ScreenPower.isKeyguardLocked(context), unlockedAtMs, SystemClock.elapsedRealtime()
+                    )
+                    val settled = P2pStackWedgePolicy.failureIsTheUnits(
                         SystemClock.elapsedRealtime(), wifiRestartInFlight, // the clock the restart times are kept on
                         synchronized(wedgeLock) { wifiRestartTimes.toList() },
                     )
-                    if (!unitsOwnFailure) {
+                    val unitsOwnFailure = settled && lockRetry == LockedCreateRetryPolicy.Action.NONE
+                    if (!settled) {
                         AppLog.i("WifiDirectManager: this failure came just after a WiFi restart of ours, so what this unit was learned to refuse is kept.")
                     }
                     if (groupMode == NATIVE_GROUP_MODE_STANDARD_REMEMBERED && unitsOwnFailure) {
@@ -2936,6 +2960,17 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                     bandedRefusalPending = false
                     isGroupCreatingOrCreated = false
                     releaseNativeCreateWindow("the unit refused the group")
+                    when (lockRetry) {
+                        LockedCreateRetryPolicy.Action.RETRY_ON_UNLOCK -> {
+                            createFailedWhileLocked = true
+                            AppLog.i("WifiDirectManager: the unit is locked, and Android refuses a group to an app behind the lock screen. Asked again at the unlock.")
+                        }
+                        LockedCreateRetryPolicy.Action.RETRY_SOON -> {
+                            AppLog.i("WifiDirectManager: the unit was only just unlocked, so the group is asked for again.")
+                            scheduleLockedCreateRetry()
+                        }
+                        LockedCreateRetryPolicy.Action.NONE -> Unit
+                    }
                 }
             }
         })
@@ -3532,6 +3567,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         releaseNativeCreateWindow("the mode is stopping")
         // A bring-up this stop just abandoned must not refuse the one that re-arms the mode.
         lastNativeBringUpAtMs = 0L
+        createFailedWhileLocked = false
         isClientConnected = false
         nativeGroupCreationMode = NATIVE_GROUP_MODE_UNKNOWN
         native5GhzBandMismatchRetries = 0
