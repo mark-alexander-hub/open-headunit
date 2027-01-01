@@ -21,6 +21,7 @@ import android.widget.TextView
 import android.widget.ImageView
 import android.widget.Toast
 import android.widget.VideoView
+import androidx.core.view.doOnLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -1516,12 +1517,47 @@ class MainActivity : BaseActivity() {
             banner.visibility = View.GONE
         }
         banner.visibility = View.VISIBLE
+        keepBannerOffDriverBar(banner)
         // Once per condition rather than once per resume: this screen is resumed constantly and a
         // line repeated fifty times in a reporter's log buries the one that explains the failure.
         if (loggedBannerIssue != issue) {
             loggedBannerIssue = issue
             AppLog.i("MainActivity: showing the connection issue banner for $issue")
         }
+    }
+
+    /**
+     * Ends the banner where the home's side bar begins, whichever side that is on: across the whole
+     * width it lay over the Settings tile, which several of its remedies send the user to.
+     */
+    private fun keepBannerOffDriverBar(banner: View) {
+        val root = findViewById<View>(R.id.root) ?: return
+        val bar = findViewById<android.widget.LinearLayout>(R.id.home_driver_bar)
+        fun apply() {
+            val edge = (16 * resources.displayMetrics.density).toInt()
+            var left = edge
+            var right = edge
+            if (bar != null && bar.isShown && bar.width > 0 &&
+                bar.orientation == android.widget.LinearLayout.VERTICAL) {
+                val at = IntArray(2)
+                val origin = IntArray(2)
+                bar.getLocationInWindow(at)
+                root.getLocationInWindow(origin)
+                val barLeft = at[0] - origin[0]
+                if (barLeft + bar.width / 2 > root.width / 2) right = root.width - barLeft + edge / 2
+                else left = barLeft + bar.width + edge / 2
+            }
+            val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val start = if (rtl) right else left
+            val end = if (rtl) left else right
+            val params = banner.layoutParams as? android.view.ViewGroup.MarginLayoutParams ?: return
+            if (params.marginStart == start && params.marginEnd == end) return
+            params.marginStart = start
+            params.marginEnd = end
+            banner.layoutParams = params
+        }
+        // Posted: on a cold start the bar has no width until the first layout is done.
+        (bar ?: root).doOnLayout { banner.post { apply() } }
     }
 
     /**

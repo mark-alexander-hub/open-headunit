@@ -104,4 +104,16 @@ class P2pStackWedgePolicyTest {
         assertTrue(P2pStackWedgePolicy.failureIsTheUnits(100, false, emptyList()))
         assertTrue(P2pStackWedgePolicy.failureIsTheUnits(P2pStackWedgePolicy.SETTLE_AFTER_RESTART_MS, false, listOf(0L)))
     }
+
+    @Test
+    fun `a restart after which creates still fail did not help`() {
+        assertTrue(P2pStackWedgePolicy.restartDidNotHelp(restartedAtMs = now, lastCreateFailureAtMs = now + 4_000))
+        assertTrue(P2pStackWedgePolicy.restartDidNotHelp(restartedAtMs = now, lastCreateFailureAtMs = now))
+    }
+
+    @Test
+    fun `a failure from before the restart, or none since a group formed, says nothing against it`() {
+        assertFalse(P2pStackWedgePolicy.restartDidNotHelp(restartedAtMs = now, lastCreateFailureAtMs = now - 2_000))
+        assertFalse(P2pStackWedgePolicy.restartDidNotHelp(restartedAtMs = now, lastCreateFailureAtMs = 0L))
+    }
 }

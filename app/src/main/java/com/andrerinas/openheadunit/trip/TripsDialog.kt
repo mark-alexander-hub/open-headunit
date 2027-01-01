@@ -108,10 +108,11 @@ object TripsDialog {
             body.addView(text(activity, "Battery " + trip.batteryStart + " → " + trip.batteryEnd + " %" + perHour, BATTERY, 14f))
         }
         if (trip.gaps.isEmpty()) {
-            body.addView(text(activity, "Music drops: none", MUTED, 14f))
+            body.addView(text(activity, "Music pauses: none", MUTED, 14f))
         } else {
-            body.addView(text(activity, "Music drops: " + trip.gaps.size + "  —  " +
-                trip.gaps.joinToString(", ") { time(it.startMs) + " (" + seconds(it.durationMs) + ")" }, GAP, 14f))
+            // Every one is a stop the phone asked for (TripLog.onMusic), so it is never shown as a fault.
+            body.addView(text(activity, "Music pauses: " + trip.gaps.size + "  —  " +
+                trip.gaps.joinToString(", ") { time(it.startMs) + " (" + seconds(it.durationMs) + ")" }, MUTED, 14f))
         }
         body.addView(text(activity, "Link drops: " + trip.linkDrops +
             (if (trip.phoneReturns > 0) " · phone left and came back: " + trip.phoneReturns else ""), if (trip.linkDrops > 0) GAP else MUTED, 14f))
@@ -154,13 +155,13 @@ object TripsDialog {
         else -> null
     }
 
-    /** Battery level over the trip in green, every music drop as a red band at its time. */
+    /** Battery level over the trip in green, every music pause as a grey band at its time. */
     private class TripChart(context: Context, private val trip: TripLog.Trip) : View(context) {
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = BATTERY; style = Paint.Style.STROKE; strokeWidth = context.dp(2).toFloat()
             strokeJoin = Paint.Join.ROUND
         }
-        private val gap = Paint().apply { color = GAP; alpha = 150 }
+        private val gap = Paint().apply { color = MUTED; alpha = 70 }
         private val axis = Paint().apply { color = 0xFF3A4048.toInt(); strokeWidth = 1f }
         private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MUTED; textSize = context.dp(10).toFloat() }
 

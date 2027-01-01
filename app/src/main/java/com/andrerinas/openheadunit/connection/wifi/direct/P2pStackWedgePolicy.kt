@@ -97,4 +97,13 @@ object P2pStackWedgePolicy {
      */
     fun failureIsTheUnits(nowMs: Long, restartInFlight: Boolean, restartTimesMs: List<Long>): Boolean =
         !restartInFlight && restartTimesMs.none { nowMs - it in 0 until SETTLE_AFTER_RESTART_MS }
+
+    /**
+     * Whether an automatic restart that ran did not help, judged once the stack has settled.
+     *
+     * Only a create that failed after the restart counts. No group on its own proves nothing: the
+     * user may have pressed Cancel. 0 means no create has failed since the last group formed.
+     */
+    fun restartDidNotHelp(restartedAtMs: Long, lastCreateFailureAtMs: Long): Boolean =
+        lastCreateFailureAtMs > 0L && lastCreateFailureAtMs >= restartedAtMs
 }

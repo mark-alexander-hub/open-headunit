@@ -239,6 +239,17 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     @Volatile
     private var wifiRestartInFlight = false
     private var lastWedgeReportAtMs = 0L
+    // The last create that failed, elapsedRealtime; 0 once a group has formed since.
+    @Volatile
+    private var lastCreateFailureAtMs = 0L
+    @Volatile
+    private var wifiRestartedAtMs = 0L
+    private val judgeWifiRestart = Runnable {
+        if (P2pStackWedgePolicy.restartDidNotHelp(wifiRestartedAtMs, lastCreateFailureAtMs)) {
+            AppLog.w("WifiDirectManager: WiFi was restarted and the group is still refused, so the user is asked.")
+            ConnectionIssues.raise(context, ConnectionIssue.WIFI_DIRECT_STACK_STUCK)
+        }
+    }
 
     // A create that failed behind the lock screen, asked again at the unlock; see LockedCreateRetryPolicy.
     private var createFailedWhileLocked = false
@@ -798,6 +809,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         ConnectionIssues.clear(context, ConnectionIssue.WIFI_RADIO_OFF)
         createFailedWhileLocked = false
         synchronized(wedgeLock) { groupCreateFailures.clear() }
+        lastCreateFailureAtMs = 0L
     }
 
     private fun noteP2pDisableEdge() {
@@ -819,10 +831,18 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         handler.postDelayed(lockedCreateRetry, LockedCreateRetryPolicy.RETRY_DELAY_MS)
     }
 
+    /** Judge the last automatic WiFi restart once the stack has had its time to settle. */
+    private fun scheduleRestartVerdict() {
+        handler.removeCallbacks(judgeWifiRestart)
+        val settlesAtMs = wifiRestartedAtMs + P2pStackWedgePolicy.SETTLE_AFTER_RESTART_MS
+        handler.postDelayed(judgeWifiRestart, (settlesAtMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+    }
+
     /** Count a failed group create, then judge whether the stack is wedged. */
     private fun noteGroupCreateFailure() {
         val now = SystemClock.elapsedRealtime()
         synchronized(wedgeLock) { addWedgeStamp(groupCreateFailures, now) }
+        lastCreateFailureAtMs = now
         checkStackWedged(now)
     }
 
@@ -869,6 +889,8 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         // counts as foreign, and a wedged stack floods them, so the running count would hide it.
         val foreignChurn = P2pStackWedgePolicy.foreignChurnRecent(now, lastForeignChurnElapsedMs)
         if (!P2pStackWedgePolicy.isWedged(wifiEnabled, edges, failures, foreignChurn)) return
+        // Still coming back from a restart of ours: [judgeWifiRestart] has the say on that one.
+        if (!P2pStackWedgePolicy.failureIsTheUnits(now, wifiRestartInFlight, listOf(wifiRestartedAtMs).filter { it > 0L })) return
 
         // Once a minute: the creates keep failing every two seconds while this holds.
         if (now - lastWedgeReportAtMs in 0 until P2pStackWedgePolicy.WINDOW_MS) return
@@ -879,17 +901,19 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 "${counted(edges)} times and ${counted(failures)} group creates failed in the last " +
                 "${P2pStackWedgePolicy.WINDOW_MS / 1000}s. Only a WiFi restart frees it."
         )
-        ConnectionIssues.raise(context, ConnectionIssue.WIFI_DIRECT_STACK_STUCK)
-
         val optedIn = try { App.provide(context).settings.autoRestartWifiWhenP2pStuck } catch (e: Exception) { false }
         // CommManager as well as the Native provider, so a Helper-mode WiFi Direct session counts.
         val sessionConnected = isNativeSessionConnected?.invoke() == true ||
             try { App.provide(context).commManager.isConnected } catch (e: Exception) { false }
         if (!P2pStackWedgePolicy.mayAutoRestart(optedIn, sessionConnected, now, restarts)) {
             if (optedIn) AppLog.i("WifiDirectManager: automatic WiFi restart held back (cooldown, hourly limit or live session).")
+            ConnectionIssues.raise(context, ConnectionIssue.WIFI_DIRECT_STACK_STUCK)
             return
         }
+        // The app is doing what the banner would ask for, so it asks only if this does not help.
         wifiRestartInFlight = true
+        ConnectionIssues.clear(context, ConnectionIssue.WIFI_DIRECT_STACK_STUCK)
+        handler.post { ToastUtils.showToast(context, R.string.wifi_restart_running) }
         synchronized(wedgeLock) {
             wifiRestartTimes.addLast(now)
             while (wifiRestartTimes.size > 8) wifiRestartTimes.removeFirst()
@@ -898,9 +922,16 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             groupCreateFailures.clear()
         }
         recoveryScope.launch {
+            var ok = false
             try {
-                WifiStackRecovery.restartWifi(context, "WiFi Direct wedged", automatic = true)
+                ok = WifiStackRecovery.restartWifi(context, "WiFi Direct wedged", automatic = true).first
             } finally {
+                if (ok) {
+                    wifiRestartedAtMs = SystemClock.elapsedRealtime()
+                    scheduleRestartVerdict()
+                } else {
+                    ConnectionIssues.raise(context, ConnectionIssue.WIFI_DIRECT_STACK_STUCK)
+                }
                 wifiRestartInFlight = false
             }
         }
@@ -1760,7 +1791,13 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             "WifiDirectManager: createQuietGroup failed completely! Reason: $reasonStr. " +
                 describeStationForRefusal()
         )
-        ConnectionIssues.raise(context, ConnectionIssue.WIFI_DIRECT_GROUP_REFUSED)
+        // Not while WiFi is coming back from a restart of ours; [judgeWifiRestart] speaks for that.
+        val settled = P2pStackWedgePolicy.failureIsTheUnits(
+            now, wifiRestartInFlight, listOf(wifiRestartedAtMs).filter { it > 0L }
+        )
+        if (settled) ConnectionIssues.raise(context, ConnectionIssue.WIFI_DIRECT_GROUP_REFUSED)
+        // Asked again here: a [stop] since the restart dropped the verdict with its other callbacks.
+        else if (!wifiRestartInFlight) scheduleRestartVerdict()
     }
 
     /**
